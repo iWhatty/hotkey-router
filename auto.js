@@ -7,7 +7,7 @@
 //   hotkeys.bind('meta+shift+f', toggleFullscreen)
 //   // Console (Firefox Mac):
 //   // [hotkey-router] "meta+shift+f" reserved by firefox on macOS:
-//   //   "Toggle fullscreen" [hard] — will not fire.
+//   //   "Toggle fullscreen" [conditional] — may be intercepted depending on browser state or settings.
 //
 // Pay-to-play: importing this entry pulls in the reservation table
 // (reservations module minified: ~23 KB, ~5.5 KB gzipped; measured 0.3.2).

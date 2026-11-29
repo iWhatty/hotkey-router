@@ -30,13 +30,16 @@ export function formatReservationWarning(reservation, rawHotkey, bindOptions) {
   const sourceLabel = reservation.source === 'browser'
     ? `${reservation.browser} on ${where}`
     : where
-  const tag = severityIsHard(reservation.severity)
-    ? 'will not fire'
-    : reservation.severity === 'preventable'
-      ? (bindOptions?.preventDefault
-          ? 'fires first; preventDefault keeps the browser out'
-          : 'fires, and the browser acts too; bind with preventDefault: true')
-      : 'fires in normal browsing'
+  let tag = 'fires in normal browsing'
+  if (severityIsHard(reservation.severity)) {
+    tag = 'will not fire'
+  } else if (reservation.severity === 'conditional') {
+    tag = 'may be intercepted depending on browser state or settings'
+  } else if (reservation.severity === 'preventable') {
+    tag = bindOptions?.preventDefault
+      ? 'fires first; preventDefault keeps the browser out'
+      : 'fires, and the browser acts too; bind with preventDefault: true'
+  }
   return `[hotkey-router] "${rawHotkey}" (${reservation.lookupKey}) reserved by ${sourceLabel}: "${reservation.action}" [${reservation.severity}] — ${tag}.`
 }
 

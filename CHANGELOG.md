@@ -3,6 +3,13 @@
 Releases are tagged `vX.Y.Z`. Entries before 0.2.3 were reconstructed from
 `git log`, so they list commits rather than describe changes.
 
+## Unreleased
+
+### Fixed
+
+- Firefox on macOS now reports Cmd+Shift+F as a conditional fullscreen
+  conflict. The shortcut can reach the page, so validation allows it with a warning.
+
 ## 0.6.0 — 2026-11-21
 
 - `router.trigger(hotkey, options)` moved to `trigger(router, hotkey, options)`

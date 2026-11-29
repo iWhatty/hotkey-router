@@ -20,7 +20,7 @@ import hotkeys from 'hotkey-router/auto'
 
 hotkeys.bind('meta+shift+f', toggleFullscreen)
 // Firefox on macOS:
-// [hotkey-router] "meta+shift+f" (meta+shift+f) reserved by firefox on macOS: "Toggle fullscreen" [hard] — will not fire.
+// [hotkey-router] "meta+shift+f" (meta+shift+f) reserved by firefox on macOS: "Toggle fullscreen" [conditional] — may be intercepted depending on browser state or settings.
 ```
 
 Or install them yourself, on the default router or on any router from
@@ -81,19 +81,23 @@ gets the key; the rest are soft.
 | `hard` | `warn` | The browser takes the key before the page sees a keydown. Won't fire. |
 | `os` | `warn` | The operating system takes the key, before any app. Won't fire. |
 | `menu-activation` | `warn` | Alt+letter opens the browser's menu bar (Windows, Linux). |
+| `conditional` | `info` | Whether the key reaches the page depends on browser state or settings. |
 | `preventable` | `warn`, or `info` with `preventDefault: true` | The browser's shortcut, but the page sees it first: `preventDefault: true` keeps the browser out; without it, both act. |
 | `find-bar-only` | `info` | Reserved only while the browser's find bar has focus. |
 | `compose` | `info` | macOS Option+letter types a character in text fields. |
 | `system-text` | `info` | macOS Ctrl+letter text-cursor keys inside text fields. |
 | `devtools-open` | `info` | Only while DevTools is open. |
 
-The table currently has rows for `hard`, `os`, `preventable`,
-`menu-activation` and `find-bar-only`; the other three severities are
-defined for data that may be added later.
+Firefox 161 on macOS keeps separate legacy Cmd+Shift+F bindings for entering
+and exiting fullscreen. Firefox marks the exit binding as reserved. On macOS
+15.7.4, the key reached WebRadar in a focused, windowed tab.
+[Firefox 161 source](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_161_0_RELEASE/browser/base/content/browser-sets.inc.xhtml#L245-L251) ·
+[Native QA](https://github.com/iWhatty/fps-devtools-js/pull/6)
 
 The warning text says what will happen: `will not fire` (hard tiers),
 `fires, and the browser acts too; bind with preventDefault: true` or
-`fires first; preventDefault keeps the browser out` (preventable), or
+`fires first; preventDefault keeps the browser out` (preventable),
+`may be intercepted depending on browser state or settings` (conditional), or
 `fires in normal browsing` (other soft tiers).
 
 For custom logging, `/dev` exports
@@ -114,7 +118,7 @@ import { lookupReservation } from 'hotkey-router/reservations'
 const { combo } = parseHotkey('meta+shift+f')
 lookupReservation(combo, { platform: 'mac', browser: 'firefox' })
 // { source: 'browser', platform: 'mac', browser: 'firefox',
-//   lookupKey: 'meta+shift+f', action: 'Toggle fullscreen', severity: 'hard' }
+//   lookupKey: 'meta+shift+f', action: 'Toggle fullscreen', severity: 'conditional' }
 ```
 
 `lookupReservation(combo, { platform, browser })` takes a parsed combo (the

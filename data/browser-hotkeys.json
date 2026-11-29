@@ -1,10 +1,12 @@
 {
   "$comment": "Machine-readable companion to docs/browser-hotkeys.md. Each combo entry describes who claims the binding and how strongly. Intended for runtime conflict warnings in keyboard-routing libraries (e.g. hotkey-router) and dev-time validation in apps like WebRadar. Update both this file and the markdown together — the markdown is the human source of truth, this file is the machine projection.",
   "version": {
-    "generated": "2026-10-29",
+    "generated": "2026-11-29",
     "schema": "1.0",
     "sources": [
       "https://support.mozilla.org/en-US/kb/keyboard-shortcuts-perform-firefox-tasks-quickly",
+      "https://github.com/mozilla-firefox/firefox/blob/FIREFOX_161_0_RELEASE/browser/base/content/browser-sets.inc.xhtml#L245-L251",
+      "https://github.com/iWhatty/fps-devtools-js/pull/6",
       "https://firefox-source-docs.mozilla.org/devtools-user/keyboard_shortcuts/index.html",
       "https://support.google.com/chrome/answer/157179",
       "https://developer.chrome.com/docs/devtools/shortcuts",
@@ -18,6 +20,7 @@
   },
   "severityLevels": {
     "hard": "Browser or OS intercepts before page-world keydown fires. preventDefault() can't recover it.",
+    "conditional": "Whether the key reaches the page depends on browser state or settings.",
     "find-bar-only": "Reserved only when the browser's find bar has focus. Fires in page world during normal browsing.",
     "menu-activation": "Win/Linux Alt+letter activates the browser menu bar. Hard to suppress reliably.",
     "system-text": "Only reserved while a text input has focus (terminal-style cursor controls on macOS).",
@@ -57,7 +60,7 @@
           "meta+shift+c": { "action": "Inspector (element picker)", "severity": "hard" },
           "meta+shift+d": { "action": "Bookmark all tabs", "severity": "hard" },
           "meta+shift+e": { "action": "Network Monitor", "severity": "hard" },
-          "meta+shift+f": { "action": "Toggle fullscreen", "severity": "hard" },
+          "meta+shift+f": { "action": "Toggle fullscreen", "severity": "conditional" },
           "meta+shift+g": { "action": "Find previous", "severity": "find-bar-only" },
           "meta+shift+j": { "action": "Browser Console", "severity": "hard" },
           "meta+shift+n": { "action": "New private window", "severity": "hard" },

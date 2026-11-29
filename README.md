@@ -357,7 +357,7 @@ import hotkeys from 'hotkey-router/auto'
 
 hotkeys.bind('meta+shift+f', toggleFullscreen)
 // Firefox on macOS:
-// [hotkey-router] "meta+shift+f" (meta+shift+f) reserved by firefox on macOS: "Toggle fullscreen" [hard] — will not fire.
+// [hotkey-router] "meta+shift+f" (meta+shift+f) reserved by firefox on macOS: "Toggle fullscreen" [conditional] — may be intercepted depending on browser state or settings.
 ```
 
 Call `installDevWarnings(router, { platform, browser })` from `hotkey-router/dev` to enable both warnings on a

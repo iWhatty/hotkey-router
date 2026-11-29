@@ -14,11 +14,9 @@ const SUPPORTED_SCHEMA = '1.0'
 // Severities that mean "combo will not reach page world."
 const HARD_SEVERITIES = new Set(['hard', 'os', 'menu-activation'])
 
-// Severities that mean "combo fires in normal browsing, only intercepted in
-// narrow contexts (find bar focused, text input focused, devtools open)", or
-// "the page sees it first and preventDefault() keeps the browser out"
-// (preventable).
-const SOFT_SEVERITIES = new Set(['find-bar-only', 'compose', 'system-text', 'devtools-open', 'preventable'])
+// These combos can reach the page. Browser state, focus, settings, or
+// preventDefault() determine how the browser handles them.
+const SOFT_SEVERITIES = new Set(['find-bar-only', 'compose', 'system-text', 'devtools-open', 'preventable', 'conditional'])
 
 // --- platform / browser detection ---------------------------------------------
 // One shared detector (platform.js). Here ChromeOS reports as 'linux': the
@@ -90,7 +88,7 @@ export const lookupKeyFromCombo = lookupKey
 /**
  * @typedef {'mac' | 'windows' | 'linux'} Platform
  * @typedef {'chrome' | 'firefox' | 'safari' | 'edge'} Browser
- * @typedef {'hard' | 'os' | 'menu-activation' | 'find-bar-only' | 'compose' | 'system-text' | 'devtools-open' | 'preventable'} Severity
+ * @typedef {'hard' | 'os' | 'menu-activation' | 'find-bar-only' | 'compose' | 'system-text' | 'devtools-open' | 'preventable' | 'conditional'} Severity
  *   hard tiers (never reach the page): hard, os, menu-activation; the rest are soft
  *
  * @typedef {{
