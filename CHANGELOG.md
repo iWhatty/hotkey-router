@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`. Entries before 0.2.3 were reconstructed from
 `git log`, so they list commits rather than describe changes.
 
-## Unreleased
+## 0.6.1 — 2026-11-29
 
 ### Fixed
 
