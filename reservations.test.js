@@ -109,12 +109,14 @@ describe('lookupReservation — WebRadar smoke scenarios', () => {
   const macModShift = (key) => combo({ meta: true, shift: true, key })
   const winModShift = (key) => combo({ ctrl: true, shift: true, key })
 
-  it('Firefox Mac flags mod+shift+F (hard) and mod+shift+G (find-bar-only)', () => {
+  it('Firefox Mac flags mod+shift+F (conditional) and mod+shift+G (find-bar-only)', () => {
     const f = lookupReservation(macModShift('f'), { platform: 'mac', browser: 'firefox' })
     const g = lookupReservation(macModShift('g'), { platform: 'mac', browser: 'firefox' })
     const k = lookupReservation(macModShift('k'), { platform: 'mac', browser: 'firefox' })
-    expect(f?.severity).toBe('hard')
+    expect(f?.severity).toBe('conditional')
     expect(f?.action).toMatch(/fullscreen/i)
+    expect(severityIsHard(f?.severity)).toBe(false)
+    expect(severityIsSoft(f?.severity)).toBe(true)
     expect(g?.severity).toBe('find-bar-only')
     expect(k).toBeNull()
   })
@@ -209,11 +211,11 @@ describe('lookupReservation — WebRadar smoke scenarios', () => {
 
 describe('formatReservationWarning', () => {
   it('uses "will not fire" for hard severities', () => {
-    const r = lookupReservation(combo({ meta: true, shift: true, key: 'f' }), { platform: 'mac', browser: 'firefox' })
-    const msg = formatReservationWarning(r, 'mod+shift+f')
-    expect(msg).toContain('"mod+shift+f"')
+    const r = lookupReservation(combo({ meta: true, shift: true, key: 'j' }), { platform: 'mac', browser: 'firefox' })
+    const msg = formatReservationWarning(r, 'mod+shift+j')
+    expect(msg).toContain('"mod+shift+j"')
     expect(msg).toContain('firefox on macOS')
-    expect(msg).toContain('Toggle fullscreen')
+    expect(msg).toContain('Browser Console')
     expect(msg).toContain('[hard]')
     expect(msg).toContain('will not fire')
   })
@@ -249,11 +251,11 @@ describe('bind() conflict warnings', () => {
     hotkeys.destroy()
   })
 
-  it('warns on hard reservations (Firefox Mac, meta+shift+f)', () => {
-    const calls = captureBind('meta+shift+f', { platform: 'mac', browser: 'firefox' })
+  it('warns on hard reservations (Firefox Mac, meta+shift+j)', () => {
+    const calls = captureBind('meta+shift+j', { platform: 'mac', browser: 'firefox' })
     expect(calls.warn.length).toBe(1)
     expect(calls.warn[0]).toMatch(/firefox on macOS/)
-    expect(calls.warn[0]).toMatch(/Toggle fullscreen/)
+    expect(calls.warn[0]).toMatch(/Browser Console/)
     expect(calls.warn[0]).toMatch(/\[hard\]/)
   })
 
@@ -312,17 +314,19 @@ describe('bind() conflict warnings', () => {
     expect(calls.warn[0]).toMatch(/DevTools/)
   })
 
-  it('respects code:KeyX syntax (meta+shift+code:KeyF)', () => {
+  it('info-logs the conditional Firefox fullscreen conflict with code:KeyF', () => {
     const calls = captureBind('meta+shift+code:KeyF', { platform: 'mac', browser: 'firefox' })
-    expect(calls.warn.length).toBe(1)
-    expect(calls.warn[0]).toMatch(/Toggle fullscreen/)
+    expect(calls.warn).toHaveLength(0)
+    expect(calls.info).toHaveLength(1)
+    expect(calls.info[0]).toMatch(/Toggle fullscreen.*\[conditional\].*may be intercepted/)
+    expect(calls.info[0]).not.toMatch(/will not fire|preventDefault/)
   })
 
   it('not installing the hook means no warnings at all (default behavior)', () => {
     // Without installReservationWarnings, the core router emits zero
     // reservation warnings even on a known conflict. This is the tree-
     // shakable default — devs pay nothing unless they opt in.
-    const calls = captureBind('meta+shift+f', {
+    const calls = captureBind('meta+shift+j', {
       platform: 'mac',
       browser: 'firefox',
       install: false,
@@ -340,7 +344,7 @@ describe('bind() conflict warnings', () => {
       browser: 'firefox',
       console: fakeConsole,
     })
-    hotkeys.bind('meta+shift+f', () => {})
+    hotkeys.bind('meta+shift+j', () => {})
     expect(fakeConsole.warn).toHaveBeenCalledOnce()
     uninstall()
     hotkeys.bind('meta+shift+g', () => {})
@@ -350,10 +354,10 @@ describe('bind() conflict warnings', () => {
   })
 
   it('per-bind { warnOnReserved: false } disables warning for that bind only', () => {
-    const calls = captureBind('meta+shift+f', { platform: 'mac', browser: 'firefox', warnOnReserved: false })
+    const calls = captureBind('meta+shift+j', { platform: 'mac', browser: 'firefox', warnOnReserved: false })
     expect(calls.warn).toHaveLength(0)
 
-    const calls2 = captureBind('meta+shift+f', { platform: 'mac', browser: 'firefox' })
+    const calls2 = captureBind('meta+shift+j', { platform: 'mac', browser: 'firefox' })
     expect(calls2.warn).toHaveLength(1)
   })
 

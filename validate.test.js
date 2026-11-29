@@ -127,6 +127,14 @@ describe('validateCombo messages and platforms', () => {
     expect(hit.message).not.toMatch(/some situations/)
   })
 
+  it('allows the Firefox Mac fullscreen chord with a conditional warning', () => {
+    const r = validateCombo('mod+shift+code:KeyF', { platforms: ['mac'], browsers: ['firefox'], sites: false })
+    expect(r.ok).toBe(true)
+    const hit = reason(r, 'reserved-soft')
+    expect(hit.details).toMatchObject({ browser: 'firefox', action: 'Toggle fullscreen', severity: 'conditional' })
+    expect(hit.message).toMatch(/^Firefox on macOS uses these keys in some situations/)
+  })
+
   it('system reservations name the OS only', () => {
     const r = validateCombo('mod+code:Space', { platforms: ['mac'], browsers: ['chrome'] })
     const hit = reason(r, 'reserved')
