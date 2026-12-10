@@ -21,9 +21,12 @@ In 0.6.0 the helper moved off the router instance. Replace
 
 What it does:
 
-- The synthetic event has both `key` and `code` (as a US layout types
-  them; `key` in the parser's lowercase form, e.g. `escape`), so
-  `trigger(router, 'ctrl+k')` also fires a `ctrl+code:KeyK` binding, and the reverse.
+- A physical chord derives `key` from the US layout and the Shift flag.
+  For example, `shift+code:Slash` types `?`. A typed chord keeps its
+  normalized key and supplies the corresponding US physical `code` when
+  known. It infers a code for a shifted character such as `?` only when
+  Shift is specified. `trigger(router, 'ctrl+k')` also fires a
+  `ctrl+code:KeyK` binding.
 - The same checks apply as for a real keypress: `when`, the input check
   (`ignoreInput` / `allowIn`, using `target`), priority and recency, `once`,
   and `pause()` (a paused router returns `false`).
@@ -47,7 +50,8 @@ and returns whether a handler fired.
 
 ## The library's own tests
 
-Everything runs locally; there is no hosted CI.
+GitHub CI runs the browser-free checks on pull requests and pushes to main
+with Node 18.20.8 and Node 24. Native browser checks run locally.
 
 - `npm test`: unit tests in jsdom (vitest). In a checkout that contains git
   worktrees under `.claude/`, keep vitest out of them:
@@ -56,8 +60,12 @@ Everything runs locally; there is no hosted CI.
   tree-shake away, that `hotkey-router` and `hotkey-router/auto` share one
   router, that the minified core stays within its 10,000-byte budget, and prints
   each file's size.
-- `npm run build:types`: the TypeScript declarations in `dist/types/`, from
-  the JSDoc.
+- `npm run build:types`: generates the JSDoc declarations and installs the
+  CommonJS declaration entry in `dist/types/`.
+- `npm run test:package`: after both builds, installs the packed tarball into
+  a temporary consumer. It checks runtime exports and strict TypeScript ESM
+  and CommonJS consumers. This is the same packed check used by the release
+  verifier.
 - `npm run test:browser`: builds, then runs `browser-tests/` in the Chrome
   and Edge installed on this machine through `playwright-core`. That covers
   real key events through shadow roots, routers scoped to a dialog, a shadow
@@ -97,8 +105,9 @@ The verifier uses the locked development dependencies, builds the package
 and declarations once, and runs both browsers through the guarded launcher.
 Any skipped browser test fails release verification. A clean consumer
 installs the tarball and checks it on the invoking Node runtime and Node
-18.20.8. npm provides the pinned Node 18 binary. A strict TypeScript smoke
-test checks the declarations from that same install.
+18.20.8. npm provides the pinned Node 18 binary. TypeScript checks use the
+fixtures in the selected revision when present. Tags that predate the
+fixtures use the legacy ESM declaration and runtime smoke checks.
 
 A successful run saves the verified artifact in `release-artifacts/` and
 prints the commit, version, SHA-512 integrity, core size, and publish command

@@ -1,28 +1,11 @@
-import { spawnSync } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { enterHeavyWork } from './quiet-window.mjs'
+import { npm, run, verifyTarball } from './package-smoke.mjs'
 
 const node = process.execPath
-const node18Version = '18.20.8'
-
-function run(bin, args, cwd, { capture = false, env = process.env } = {}) {
-  const result = spawnSync(bin, args, {
-    cwd, env, encoding: 'utf8', stdio: ['ignore', capture ? 'pipe' : 'inherit', 'inherit'],
-  })
-  if (result.error) throw result.error
-  if (result.status !== 0) {
-    if (result.stdout) process.stderr.write(result.stdout)
-    throw new Error(`${bin} ${args.join(' ')} failed (${result.signal ?? result.status})`)
-  }
-  return result.stdout
-}
-
-function npm(args, cwd, options) {
-  return run(node, [process.env.npm_execpath, ...args], cwd, options)
-}
 
 function readRelease(source) {
   const { name, version } = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
@@ -52,30 +35,6 @@ function verifyBrowsers(source) {
       throw new Error(`${name} verification is incomplete; all browser tests must pass`)
     }
   }
-}
-
-function verifyTarball(source, scratch, { name, version }) {
-  const [pack] = JSON.parse(npm(['pack', '--ignore-scripts', '--json', '--pack-destination', scratch], source, { capture: true }))
-  const filename = `${name}-${version}.tgz`
-  if (pack?.name !== name || pack.version !== version || pack.filename !== filename) {
-    throw new Error('npm pack produced an unexpected package')
-  }
-  const tarball = join(scratch, filename)
-  const bytes = readFileSync(tarball)
-  const integrity = `sha512-${createHash('sha512').update(bytes).digest('base64')}`
-  if (pack.integrity !== integrity) throw new Error('Tarball integrity differs from the npm pack result')
-
-  const consumer = join(scratch, 'consumer')
-  mkdirSync(consumer)
-  npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', tarball], consumer)
-  copyFileSync(new URL('./release-smoke.mjs', import.meta.url), join(consumer, 'release-smoke.mjs'))
-  copyFileSync(new URL('./release-smoke.mts', import.meta.url), join(consumer, 'release-smoke.mts'))
-  run(node, ['release-smoke.mjs', version, process.version], consumer)
-  npm(['exec', '--yes', `--package=node@${node18Version}`, '--', 'node', 'release-smoke.mjs', version, `v${node18Version}`], consumer)
-  run(node, [join(source, 'node_modules/typescript/bin/tsc'), '--strict', '--noEmit',
-    '--target', 'es2020', '--module', 'nodenext', 'release-smoke.mts'], consumer)
-  console.log('Packed TypeScript declarations passed')
-  return { bytes, integrity, filename }
 }
 
 function saveTarball(repo, commit, { bytes, filename, integrity }) {
@@ -111,7 +70,7 @@ async function verify(revision, repo, commit, scratch) {
     npm(['run', 'build'], source)
     npm(['run', 'build:types'], source)
     verifyBrowsers(source)
-    const tarball = verifyTarball(source, scratch, release)
+    const tarball = verifyTarball(source, scratch, release, { includeNode18: true, allowLegacyFixtures: true })
     return {
       ...release, ...tarball,
       coreSize: statSync(join(source, 'dist/hotkey-router.min.js')).size,
