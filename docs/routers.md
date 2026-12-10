@@ -70,6 +70,17 @@ A router runs two listeners per event type when `capture` is `false`: one in
 the capture phase for bindings with `{ capture: true }`, one in the bubble
 phase for the rest. One binding per router fires in each phase.
 
+## Callbacks that change bindings
+
+`registerPlugin()` prepares the full group before installing it. Bind hooks see
+the complete group and can remove it by name. An error during preparation leaves
+the group unregistered.
+
+During a routing pass, guards such as `when` and `allowIn` can add or remove
+bindings. New bindings are eligible on the next pass. Removed bindings are
+discarded before choosing a winner, so a nested dispatch can consume a
+`once` binding only once.
+
 ## Shared and per-router state
 
 Shared by every router (module-level, one per loaded copy of the module):

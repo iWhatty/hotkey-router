@@ -242,10 +242,11 @@ function normalizeOptions(type, options) {
 }
 
 // --- dispatch (O(1) lookup) ---
-function pickWinner(bindings) {
+function pickWinner(bindings, bindingIndex) {
   // Highest priority wins; ties -> newest wins (largest id).
   let best = null
   for (const b of bindings) {
+    if (!bindingIndex.has(b.id)) continue
     if (!best) best = b
     else if (b.options.priority > best.options.priority) best = b
     else if (b.options.priority === best.options.priority && b.id > best.id) best = b
@@ -423,8 +424,41 @@ export function createRouter({
   }
 
 
+  function prepareBinding(hotkeyStr, handler, plugin, options) {
+    const { combo, type, raw } = parseHotkey(hotkeyStr)
+    assertHandler(hotkeyStr, handler)
+    return {
+      comboStr: comboKeyFromParts(combo),
+      type,
+      combo,
+      handler,
+      plugin,
+      raw,
+      options: normalizeOptions(type, options),
+    }
+  }
+
+  function installBinding(prepared) {
+    const { comboStr, type } = prepared
+    const binding = { ...prepared, id: nextId++ }
+    ensureSlot(comboStr, type).push(binding)
+    bindingIndex.set(binding.id, { comboStr, type })
+    return binding
+  }
+
+  function notifyBind({ combo, type, raw, options, plugin, id }) {
+    // Notify bind subscribers. Hook errors must never break the bind itself.
+    for (const hook of bindHooks) {
+      try {
+        hook({ combo, type, raw, options, plugin, id })
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error('[hotkey-router] onBind hook threw:', err)
+      }
+    }
+  }
+
   // --- public API: bind / unbind ---
-  // bind returns an off() function; off.id is exposed for plugin bookkeeping.
 
   /**
    * Bind a hotkey combo string to a handler.
@@ -436,39 +470,11 @@ export function createRouter({
    * @returns {BindOff} unbind function with `id` + `hotkey` props
    */
   function bind(hotkeyStr, handler, plugin = null, options = {}) {
-    const { combo, type, raw } = parseHotkey(hotkeyStr)
-    assertHandler(hotkeyStr, handler)
-    const comboStr = comboKeyFromParts(combo)
-    const opts = normalizeOptions(type, options)
-
-    const binding = {
-      id: nextId++,
-      comboStr,
-      type,
-      combo,
-      handler,
-      plugin,
-      raw,
-      options: opts,
-    }
-
-    ensureSlot(comboStr, type).push(binding)
-    bindingIndex.set(binding.id, { comboStr, type })
-
-    // Notify bind subscribers. Hook errors must never break the bind itself.
-    if (bindHooks.length) {
-      for (const hook of bindHooks) {
-        try {
-          hook({ combo, type, raw, options: opts, plugin, id: binding.id })
-        } catch (err) {
-          // eslint-disable-next-line no-console
-          console.error('[hotkey-router] onBind hook threw:', err)
-        }
-      }
-    }
-
-    const off = () => removeById(binding.id)
-    off.id = binding.id
+    const binding = installBinding(prepareBinding(hotkeyStr, handler, plugin, options))
+    const { id, raw } = binding
+    notifyBind(binding)
+    const off = () => removeById(id)
+    off.id = id
     off.hotkey = raw
     return off
   }
@@ -543,24 +549,25 @@ export function createRouter({
    * @returns {() => void} unregister fn for this plugin
    */
   function registerPlugin(name, hotkeyMap) {
-    if (plugins.has(name)) throw new Error(`Plugin "${name}" already registered`)
-
-    // Check every key string and handler before binding any, so a bad one
-    // leaves nothing bound that unregisterPlugin could not reach.
-    const entries = Object.entries(hotkeyMap).map(([hotkeyStr, fnOrTuple]) => {
-      const [fn, options] = Array.isArray(fnOrTuple) ? fnOrTuple : [fnOrTuple, {}]
-      parseHotkey(hotkeyStr)
-      assertHandler(hotkeyStr, fn)
-      return [hotkeyStr, fn, options]
-    })
-
-    const ids = []
-    for (const [hotkeyStr, fn, options] of entries) {
-      const off = bind(hotkeyStr, fn, name, options)
-      ids.push(off.id)
+    function checkName() {
+      if (plugins.has(name)) throw new Error(`Plugin "${name}" already registered`)
     }
 
+    checkName()
+    const entries = Object.entries(hotkeyMap).map(([hotkeyStr, fnOrTuple]) => {
+      const [fn, options] = Array.isArray(fnOrTuple) ? fnOrTuple : [fnOrTuple, {}]
+      return prepareBinding(hotkeyStr, fn, name, options)
+    })
+
+    // Reading user options can run getters. Recheck the name, then publish
+    // the full group and its ownership before any bind hooks can reenter.
+    checkName()
+    const bindings = entries.map(installBinding)
+    const ids = bindings.map(({ id }) => id)
     plugins.set(name, ids)
+    for (const binding of bindings) {
+      if (bindingIndex.has(binding.id)) notifyBind(binding)
+    }
     return () => {
       if (plugins.get(name) === ids) unregisterPlugin(name)
     }
@@ -634,8 +641,11 @@ export function createRouter({
   //
   // phase: 'all' (one listener handles every binding), 'capture' (only
   // bindings with options.capture) or 'bubble' (only bindings without it).
-  function eligibleBindings(e, type, phase) {
+  function winningBinding(e, type, phase) {
     const guards = {
+      // Binding IDs grow in installation order. Later additions are for
+      // future dispatches, even if a guard adds one under another key.
+      firstNewId: nextId,
       altGraphChar: isAltGraphCharacter(e),
       composing: isComposingEvent(e),
       focus: focusMode && focusKind(e, focusMode),
@@ -650,22 +660,27 @@ export function createRouter({
       collectEligible(candidates, lookupKey, e, type, phase, guards)
     }
 
+    let winner = pickWinner(candidates, bindingIndex)
     for (const fallback of [latinKeyFromEvent, unshiftedKeyFromEvent]) {
-      if (candidates.length) break
+      if (winner) break
       const k = fallback(e)
       if (k && !seen.has(k)) {
         seen.add(k)
+        candidates.length = 0
         collectEligible(candidates, k, e, type, phase, guards)
+        winner = pickWinner(candidates, bindingIndex)
       }
     }
-    return candidates
+    return winner
   }
 
-  function collectEligible(candidates, lookupKey, e, type, phase, { altGraphChar, composing, focus, chord }) {
+  function collectEligible(candidates, lookupKey, e, type, phase, { firstNewId, altGraphChar, composing, focus, chord }) {
     const bindings = registry.get(lookupKey)?.get(type)
     if (!bindings?.length) return
 
     for (const b of bindings) {
+      if (b.id >= firstNewId) break
+      if (!bindingIndex.has(b.id)) continue
       const o = b.options
       if (phase === 'capture' && !o.capture) continue
       if (phase === 'bubble' && o.capture) continue
@@ -683,20 +698,21 @@ export function createRouter({
   function fire(winner, e) {
     const o = winner.options
 
+    // Consume before calling outside the router so nested dispatches cannot
+    // see this binding again.
+    if (o.once) removeById(winner.id)
     if (o.preventDefault) e.preventDefault()
     if (o.stopImmediatePropagation) e.stopImmediatePropagation()
     else if (o.stopPropagation) e.stopPropagation()
 
-    // Remove before calling so nested dispatch cannot run a once binding again.
-    if (o.once) removeById(winner.id)
     winner.handler(e)
   }
 
   function routeEvent(e, type, phase) {
     if (paused) return false
-    const candidates = eligibleBindings(e, type, phase)
-    if (!candidates.length) return false
-    fire(pickWinner(candidates), e)
+    const winner = winningBinding(e, type, phase)
+    if (!winner) return false
+    fire(winner, e)
     return true
   }
 
