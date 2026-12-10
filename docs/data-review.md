@@ -47,9 +47,10 @@ Review both tables twice a year, or when that warning appears.
    them, or leave them as they are.
 4. Set `version.researched` to today.
 5. Run `npm run sites:build`. It regenerates `data/site-hotkeys.runtime.json`
-   (what the library loads) and `docs/site-hotkeys.md`. `npm run data:age`
-   warns if the runtime copy's date doesn't match the source's, which means
-   this step was skipped.
+   (what the library loads) and `docs/site-hotkeys.md`. The build checks
+   both outputs against the source, including changes that keep the same
+   research date. Run `node scripts/build-site-hotkeys.cjs --check` to make
+   the same comparison without writing files. Research age is advisory.
 6. Run `npm test` (the sites tests use real rows) and `node build.js`.
 
 ## After either

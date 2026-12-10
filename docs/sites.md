@@ -41,7 +41,7 @@ the site's shortcut runs.
 | `url()` | The page URL to check; default `location.href`. Conflicts are looked up once per URL. |
 | `platform` | `'mac'`, `'windows'`, `'linux'` or `'chromeos'`; default `detectSitePlatform()`, else `'windows'`. |
 | `verifiedOnly` | Only count rows read on the vendor's own page (default `false`). |
-| `onYield(conflicts, event)` | Called each time the gate yields to the site. |
+| `onYield(conflicts, event)` | Called each time the gate yields to the site, with a fresh conflict snapshot. |
 
 ## Other exports
 
@@ -56,7 +56,8 @@ the site's shortcut runs.
 | `SITE_DATA_RESEARCHED`, `SITE_SCHEMA_VERSION` | The table's research date and schema version. |
 
 `hotkey` is a hotkey string or a parsed combo. Linux uses the Windows
-column.
+column. Site inspection functions return copies of records and rows, so
+customizing the returned data leaves later lookups and routing decisions intact.
 
 ## The table
 
