@@ -40,6 +40,22 @@ const SITE_COL = { windows: 0, mac: 1, linux: 0 }
  */
 
 /**
+ * @param {import('./reservations.js').Reservation} hit
+ * @returns {ComboReason}
+ */
+function reservationReason({ source, platform, browser, action, severity }) {
+  const where = source === 'system' ? platformLabel(platform) : `${browserLabel(browser)} on ${platformLabel(platform)}`
+  const detail = `${where} uses these keys (${action})`
+  if (severityIsHard(severity)) {
+    return { code: 'reserved', severity: 'error', message: `${detail}, so a page never sees them.`, platforms: [platform], details: { browser, action } }
+  }
+  const message = severity === 'preventable'
+    ? `${detail} unless the page calls preventDefault, which a binding does with preventDefault: true.`
+    : `${where} uses these keys in some situations (${action}).`
+  return { code: 'reserved-soft', severity: 'warning', message, platforms: [platform], details: { browser, action, severity } }
+}
+
+/**
  * @param {string} combo  hotkey string, e.g. `mod+shift+code:Period`
  * @param {{
  *   platforms?: Array<'mac' | 'windows' | 'linux'>,
@@ -101,6 +117,7 @@ export function validateCombo(combo, {
     add({ code: 'shifted-punctuation', severity: 'error', message: shifted.message, details: { suggestion: shifted.suggestion } })
   }
 
+  const siteRows = sites ? listSites() : []
   for (const platform of platforms) {
     let parsed
     try {
@@ -146,16 +163,12 @@ export function validateCombo(combo, {
     }
 
     const shape = { ctrl: parsed.ctrl, meta: parsed.meta, alt: parsed.alt, shift: parsed.shift, key: parsed.base, code: null, bareModifier: null }
+    const systemHit = lookupReservation(shape, { platform })
+    if (systemHit) add(reservationReason(systemHit))
     for (const browser of browsers) {
       if (platform !== 'mac' && browser === 'safari') continue
       const hit = lookupReservation(shape, { platform, browser })
-      if (!hit) continue
-      const where = hit.source === 'system' ? platformLabel(platform) : `${browserLabel(browser)} on ${platformLabel(platform)}`
-      if (severityIsHard(hit.severity)) {
-        add({ code: 'reserved', severity: 'error', message: `${where} uses these keys (${hit.action}), so a page never sees them.`, platforms: [platform], details: { browser, action: hit.action } })
-      } else {
-        add({ code: 'reserved-soft', severity: 'warning', message: hit.severity === 'preventable' ? `${where} uses these keys (${hit.action}) unless the page calls preventDefault, which a binding does with preventDefault: true.` : `${where} uses these keys in some situations (${hit.action}).`, platforms: [platform], details: { browser, action: hit.action, severity: hit.severity } })
-      }
+      if (hit?.source === 'browser') add(reservationReason(hit))
     }
 
     if (platform === 'windows' && parsed.ctrl && parsed.alt && !parsed.meta) {
@@ -165,7 +178,7 @@ export function validateCombo(combo, {
     if (sites) {
       const col = ownValue(SITE_COL, platform)
       const names = []
-      for (const site of listSites()) {
+      for (const site of siteRows) {
         if (site.shortcuts.some((row) => row[col] === key)) names.push(site.name)
       }
       if (names.length) {

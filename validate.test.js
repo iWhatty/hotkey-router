@@ -141,6 +141,28 @@ describe('validateCombo messages and platforms', () => {
     expect(hit.message).toMatch(/^macOS uses these keys/)
   })
 
+  it('still finds system reservations with no browsers selected', () => {
+    const r = validateCombo('mod+code:Space', { platforms: ['mac'], browsers: [], sites: false })
+    expect(r.ok).toBe(false)
+    expect(r.reasons).toEqual([expect.objectContaining({
+      code: 'reserved',
+      platforms: ['mac'],
+      details: { browser: undefined, action: 'Spotlight' },
+    })])
+  })
+
+  it('reports an OS reservation once alongside a browser reservation for the same chord', () => {
+    const r = validateCombo('mod+shift+code:KeyQ', {
+      platforms: ['mac'], browsers: ['chrome', 'firefox', 'edge'], sites: false,
+    })
+    expect(r.ok).toBe(false)
+    const reserved = r.reasons.filter((x) => x.code === 'reserved')
+    expect(reserved.map((x) => x.details)).toEqual([
+      { browser: undefined, action: 'Log out' },
+      { browser: 'firefox', action: 'Quit (with confirm)' },
+    ])
+  })
+
   it('minModifiers counts every modifier', () => {
     expect(codes(validateCombo('mod+alt+shift+code:KeyK', { minModifiers: 3, sites: false }))).not.toContain('too-few-modifiers')
     expect(reason(validateCombo('mod+shift+code:KeyK', { minModifiers: 3, sites: false }), 'too-few-modifiers').message).toBe('Use at least 3 modifiers together.')
