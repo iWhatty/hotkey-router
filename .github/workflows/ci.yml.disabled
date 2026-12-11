@@ -1,4 +1,5 @@
-# Browser-free checks for pull requests and pushes to main.
+# Disabled on purpose. CI runs locally. Keep this workflow as a template
+# for browser-free GitHub checks if hosted CI is enabled in the future.
 name: CI
 
 on:

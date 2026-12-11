@@ -50,8 +50,10 @@ and returns whether a handler fired.
 
 ## The library's own tests
 
-GitHub CI runs the browser-free checks on pull requests and pushes to main
-with Node 18.20.8 and Node 24. Native browser checks run locally.
+CI runs locally. The GitHub workflow stays at
+`.github/workflows/ci.yml.disabled` for possible future use. Before merging,
+run the unit suite, production and declaration builds, and packed checks
+locally. Run the guarded native browser checks for release verification.
 
 - `npm test`: unit tests in jsdom (vitest). In a checkout that contains git
   worktrees under `.claude/`, keep vitest out of them:
