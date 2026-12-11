@@ -3,6 +3,25 @@
 Releases are tagged `vX.Y.Z`. Entries before 0.2.3 were reconstructed from
 `git log`, so they list commits rather than describe changes.
 
+## 0.6.2 — 2026-12-11
+
+### Fixed
+
+- Plugin registration leaves no partial bindings after an error. Dispatch
+  skips bindings removed by guards and fires a `once` binding only once,
+  even when a guard dispatches the same shortcut again.
+- Bindings and validation reject malformed chords such as `ctrl++x`,
+  `ctrl+k+`, and `ctrl+code:KeyK-junk`. Fix extra separators and use a
+  complete `code:` token when upgrading saved shortcuts.
+- `trigger()` models shifted US characters for physical chords. For example,
+  `shift+code:Slash` produces `?` as the event key.
+- Site lookups and `onYield` callbacks receive independent results.
+  Editing a result no longer changes later shortcut routing.
+- Validation checks OS reservations even when `browsers` is empty, so
+  shortcuts such as macOS Spotlight still report a conflict.
+- The CommonJS entry supplies declarations for TypeScript consumers using
+  Node16 module resolution.
+
 ## 0.6.1 — 2026-11-29
 
 ### Fixed
