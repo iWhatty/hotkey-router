@@ -1,11 +1,5 @@
-# DISABLED: GitHub only runs .yml/.yaml files in this folder, so the
-# .disabled suffix keeps this from running. Checks run locally instead
-# (npm test, node build.js, npm run build:types). To turn it on, rename it
-# to ci.yml; every push and pull request will then use hosted runners.
-#
-# Tests, build and type build on every pull request and every push to main.
-# build.js fails on packaging mistakes (a side-effect entry tree-shaken away,
-# hotkey-router/auto shipping a second router), so it runs here too.
+# Disabled on purpose. CI runs locally. Keep this workflow as a template
+# for browser-free GitHub checks if hosted CI is enabled in the future.
 name: CI
 
 on:
@@ -27,8 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # package.json "engines" says >=18.
-        node: [18, 20, 22, 24]
+        node: ['18.20.8', '24']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,8 +29,8 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       # --ignore-scripts skips "prepare", so each step below reports on its own.
-      - run: npm ci --ignore-scripts
-      - run: npm test
-      - run: node build.js
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test -- --maxWorkers=2
+      - run: npm run build
       - run: npm run build:types
-      - run: npm pack --dry-run
+      - run: npm run test:package

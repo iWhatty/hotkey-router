@@ -58,6 +58,27 @@ describe('siteLookupKey', () => {
 })
 
 describe('matchSites', () => {
+  it('gives callers independent site records and shortcut rows', () => {
+    const [site] = matchSites(DOCS)
+    const action = site.shortcuts[0][3]
+    const host = site.hosts[0]
+    const listed = listSites()
+    const count = listed.length
+    const last = listed.pop()
+    try {
+      site.hosts[0] = 'example.com'
+      site.shortcuts[0][3] = 'An application note'
+      expect(listSites()).toHaveLength(count)
+      const [fresh] = matchSites(DOCS)
+      expect(fresh.hosts[0]).toBe(host)
+      expect(fresh.shortcuts[0][3]).toBe(action)
+    } finally {
+      site.hosts[0] = host
+      site.shortcuts[0][3] = action
+      listed.push(last)
+    }
+  })
+
   it('matches by host and narrows by path prefix', () => {
     expect(matchSites(DOCS).map((s) => s.id)).toEqual(['google-docs'])
     expect(matchSites(SLIDES).map((s) => s.id)).toEqual(['google-slides'])
@@ -97,6 +118,24 @@ describe('lookupSiteConflicts', () => {
 })
 
 describe('siteAware', () => {
+  it('keeps yielding when the observer edits its conflict snapshot', () => {
+    const onYield = vi.fn((conflicts) => {
+      expect(conflicts[0].action).toMatch(/font size/i)
+      conflicts[0].action = 'An application note'
+      conflicts.pop()
+    })
+    const when = siteAware('mod+shift+code:Period', {
+      engaged: () => false,
+      url: () => DOCS,
+      platform: 'windows',
+      onYield,
+    })
+
+    expect(when()).toBe(false)
+    expect(when()).toBe(false)
+    expect(onYield).toHaveBeenCalledTimes(2)
+  })
+
   it('fires everywhere except clash sites, where it needs engagement', () => {
     let href = PLAIN
     let engaged = false

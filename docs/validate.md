@@ -57,7 +57,7 @@ show its error.
 | Option | Default | What it does |
 | --- | --- | --- |
 | `platforms` | `['mac', 'windows', 'linux']` | Platforms to check. `mod` is resolved for each one. |
-| `browsers` | `['chrome', 'firefox', 'edge', 'safari']` | Browsers to check against the reservation table. Safari is checked on macOS only. |
+| `browsers` | `['chrome', 'firefox', 'edge', 'safari']` | Browsers to check against the reservation table. Safari is checked on macOS only. OS reservations are checked once per selected platform, even for `browsers: []`. |
 | `sites` | `true` | Warn about popular sites that use the same keys. |
 | `requirePrimary` | `false` | Require Ctrl (Cmd on macOS). |
 | `minModifiers` | `1` | Fewest modifiers a hotkey may have (when it has any; none is `no-modifier`). |
@@ -76,7 +76,7 @@ Errors (`ok: false`):
 | `needs-primary` | `requirePrimary` is set and there's no Ctrl (Cmd on macOS). |
 | `too-few-modifiers` | Fewer modifiers than `minModifiers`. |
 | `taken` | Same keys as an entry in `taken`; `details.combo` is that entry. |
-| `reserved` | The browser or OS takes the keys before the page (severity `hard`, `os` or `menu-activation`). `details` has `browser` and `action`. |
+| `reserved` | The browser or OS takes the keys before the page (severity `hard`, `os` or `menu-activation`). `details` has `action` and a `browser` value for browser reservations. A chord can have both OS and browser reasons. |
 | `shifted-punctuation` | A key-based Shift chord with `` , . / ; ' [ ] \ - = ` `` or a digit, which never matches on US layouts. `details.suggestion` is the `code:` spelling, e.g. `ctrl+shift+code:Comma`. |
 
 Warnings (`ok` stays `true`):

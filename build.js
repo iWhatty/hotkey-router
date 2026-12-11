@@ -19,7 +19,9 @@
 import { build } from 'esbuild'
 import { rmSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
-import { staleWarnings } from './scripts/data-age.mjs'
+import buildSiteHotkeys from './scripts/build-site-hotkeys.cjs'
+
+buildSiteHotkeys({ check: true })
 
 // --- Read package metadata (robust across Node versions) ---
 const pkg = JSON.parse(
@@ -318,4 +320,5 @@ console.log('  ' + report('dist/auto.min.js'))
 // --- Data age ---
 // The shortcut tables are checked by hand and age silently. Warn when one is
 // over six months old (npm run data:age for the details); never fail the build.
+const { staleWarnings } = await import('./scripts/data-age.mjs')
 for (const warning of staleWarnings()) console.warn(`  warning: ${warning}`)

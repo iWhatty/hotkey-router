@@ -81,14 +81,8 @@ export function normalizeKey(key) {
   return ownValue(keyAliases, k) ?? k
 }
 
-function isModifierToken(token) {
-  return modifierTokens.has(normalizeKey(token))
-}
-
-// Matches `code:KeyX` (case-sensitive value). Used to extract code tokens BEFORE
-// the rest of the parser lowercases everything, since KeyboardEvent.code values
-// are camelCase (KeyA, Digit1, ArrowLeft) and must be preserved.
-const CODE_TOKEN_RE = /(^|\+)\s*code:([A-Za-z][A-Za-z0-9_]*)/
+// Match the full token and keep KeyboardEvent.code's original case.
+const CODE_TOKEN_RE = /^code:([a-z][a-z0-9_]*)$/i
 
 /**
  * Lenient parse: never throws. `error` holds the message `parseHotkey` would
@@ -137,62 +131,34 @@ export function readHotkey(hotkeyStr, { platform = DEFAULT_PLATFORM } = {}) {
     stripped = stripped.slice(1).trimStart()
   }
 
-  // Pull out a code:XXX token before lowercasing; preserve the camelCase value.
-  // Reject multiple code: tokens to avoid silent loss of intent.
-  const codeMatches = stripped.match(/code:[A-Za-z][A-Za-z0-9_]*/g)
-  if (codeMatches && codeMatches.length > 1) {
-    fail(`multiple code: tokens not supported (got ${codeMatches.length}).`)
-  }
-  let codeValue = null
-  const scrubbed = stripped.replace(CODE_TOKEN_RE, (_, sep, val) => {
-    codeValue = val
-    return sep + '__code__'
-  })
-
-  const cleanStr = scrubbed.toLowerCase()
-
-  // Allow plus key:
-  //  - "ctrl++" => ctrl + "+"
-  //  - "++"     => shift + "+" (AHK '+' prefix sets shift, remaining '+' becomes the base key)
-  // `split('+')` produces empties; we keep that signal.
-  const rawParts = cleanStr.split('+').map((p) => p.trim())
-  const parts = rawParts.filter(Boolean)
-  const impliedPlusKey = rawParts.some((p) => p === '') && cleanStr.includes('++')
-
-  // Enforce: modifiers must come before the base key.
-  // Example: "ctrl+k" ✅  |  "k+ctrl" ❌
-  // We ignore the special "+ key" case (ctrl++) since it has no explicit base token.
-  if (!impliedPlusKey) {
-    let seenBase = false
-    for (const part of parts) {
-      if (isModifierToken(part)) {
-        if (seenBase) fail('modifiers must come before the base key (e.g. "ctrl+k", not "k+ctrl")')
-      } else {
-        seenBase = true
-      }
-    }
-  }
-
-  // Continue parsing the remaining tokens (words/symbols/aliases)
-  // One base key: 'ctrl+a+b' or 'ctrl+k+code:KeyA' would otherwise keep
-  // only one of them without saying so.
+  // A trailing separator and '+' key are valid in "ctrl++". Other empty
+  // tokens are errors, including the dangling separator in "ctrl+k+".
+  const plus = /\+\s*\+$/.exec(stripped)
+  const parts = stripped === '+' ? ['+'] : (plus ? stripped.slice(0, plus.index) : stripped).split('+')
+  if (plus) parts.push('+')
   let bases = 0
-  for (const part of parts) {
-    if (part === '__code__') {
-      combo.code = codeValue
-      bases++
+  for (const token of parts) {
+    const part = token.trim()
+    if (!part) {
+      if (stripped) fail('missing token between or after + separators')
       continue
     }
-    const actual = ownValue(keyAliases, part) ?? part
-    if (modifierTokens.has(actual)) setMod(actual)
-    else {
-      combo.key = normalizeKey(actual)
+    const key = normalizeKey(part)
+    if (key.startsWith('code:')) {
+      const code = CODE_TOKEN_RE.exec(part)
+      if (!code) fail('expected a complete code: token (e.g. "code:KeyK")')
+      else if (combo.code) fail('multiple code: tokens not supported')
+      else combo.code = code[1]
+      bases++
+    } else if (modifierTokens.has(key)) {
+      if (bases) fail('modifiers must come before the base key (e.g. "ctrl+k", not "k+ctrl")')
+      setMod(key)
+    } else {
+      combo.key = key
       bases++
     }
   }
   if (bases > 1) fail('use one base key (e.g. "ctrl+k"), or one code: token')
-
-  if (!combo.key && !combo.code && (impliedPlusKey || stripped === '+')) combo.key = '+'
 
   // If no base key/code is set, this might be a bare-modifier binding ('alt' / 'ctrl').
   // Allow exactly ONE modifier with no other tokens. Multi-modifier bare bindings

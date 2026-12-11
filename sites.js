@@ -103,14 +103,7 @@ function toUrl(url) {
   }
 }
 
-/**
- * The researched sites whose hosts (and path prefixes, when listed) match a
- * URL. Defaults to the current page.
- *
- * @param {string | URL} [url]
- * @returns {Array<object>}
- */
-export function matchSites(url = (typeof location !== 'undefined' ? location.href : '')) {
+function matchingSites(url = (typeof location !== 'undefined' ? location.href : '')) {
   if (!SCHEMA_OK) return []
   const u = toUrl(url)
   if (!u) return []
@@ -119,6 +112,27 @@ export function matchSites(url = (typeof location !== 'undefined' ? location.hre
     site.hosts.some((h) => hostMatches(h.toLowerCase(), host)) &&
     (!site.pathPrefixes?.length || site.pathPrefixes.some((p) => u.pathname.startsWith(p)))
   )
+}
+
+/** @param {(typeof SITE_DATA.sites)[number]} site */
+function copySite(site) {
+  return {
+    ...site,
+    hosts: site.hosts.slice(),
+    pathPrefixes: site.pathPrefixes?.slice(),
+    shortcuts: site.shortcuts.map((row) => row.slice()),
+  }
+}
+
+/**
+ * Snapshots of the researched sites whose hosts (and path prefixes, when
+ * listed) match a URL. Defaults to the current page.
+ *
+ * @param {string | URL} [url]
+ * @returns {Array<object>}
+ */
+export function matchSites(url) {
+  return matchingSites(url).map(copySite)
 }
 
 /**
@@ -146,7 +160,7 @@ export function lookupSiteConflicts(combo, { url, platform, verifiedOnly = false
   if (!lookupKey) return []
   const field = plat === 'mac' ? 'mac' : plat === 'chromeos' ? 'chromeos' : 'windows'
   const conflicts = []
-  for (const site of matchSites(url)) {
+  for (const site of matchingSites(url)) {
     for (const row of site.shortcuts) {
       const verified = row[COL.verified] === 1
       if (verifiedOnly && !verified) continue
@@ -187,17 +201,17 @@ export function siteAware(combo, { engaged, url, platform, verifiedOnly = false,
     }
     if (!cached.length) return true
     if (engaged(e)) return true
-    onYield?.(cached, e)
+    onYield?.(cached.map((conflict) => ({ ...conflict })), e)
     return false
   }
 }
 
 /**
- * All researched sites, compact form: `{ id, name, hosts, pathPrefixes,
+ * Snapshots of all researched sites, compact form: `{ id, name, hosts, pathPrefixes,
  * shortcuts: [windows, mac, chromeos, action, verified][] }`.
  */
 export function listSites() {
-  return SCHEMA_OK ? SITE_DATA.sites : []
+  return SCHEMA_OK ? SITE_DATA.sites.map(copySite) : []
 }
 
 export const SITE_DATA_RESEARCHED = SITE_DATA?.version?.researched
