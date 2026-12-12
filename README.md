@@ -1,8 +1,11 @@
 # hotkey-router
 
 [![npm](https://badgen.net/npm/v/hotkey-router)](https://www.npmjs.com/package/hotkey-router)
+[![downloads](https://badgen.net/npm/dm/hotkey-router)](https://www.npmjs.com/package/hotkey-router)
+[![bundle size](https://deno.bundlejs.com/?q=hotkey-router&badge)](https://bundlejs.com/?q=hotkey-router)
+[![license: source-available](https://badgen.net/static/license/source-available/blue)](https://github.com/iWhatty/hotkey-router/blob/main/LICENSE)
+[![stars](https://badgen.net/github/stars/iWhatty/hotkey-router)](https://github.com/iWhatty/hotkey-router)
 [![types](https://badgen.net/npm/types/hotkey-router)](https://www.npmjs.com/package/hotkey-router)
-[![license](https://badgen.net/static/license/AGPL-3.0%20%2B%20terms/blue)](https://github.com/iWhatty/hotkey-router/blob/main/LICENSE)
 
 A small, deterministic keyboard-shortcut router for modern web apps: named groups of bindings, one predictable
 winner per key.
@@ -439,7 +442,7 @@ each other. It is not:
 
 ## License
 
-Licensed under AGPL-3.0 with WATT3D Additional Terms. See
-[LICENSE](https://github.com/iWhatty/hotkey-router/blob/main/LICENSE) and
-[ADDITIONAL_TERMS.md](https://github.com/iWhatty/hotkey-router/blob/main/ADDITIONAL_TERMS.md). Commercial
-AI/model-training use requires compliance with those terms or a separate WATT3D license. © WATT3D.
+Source-available under the WATT3D Source License (AGPL-3.0 with Additional Terms).
+See [LICENSE](https://github.com/iWhatty/hotkey-router/blob/main/LICENSE) and
+[ADDITIONAL_TERMS.md](https://github.com/iWhatty/hotkey-router/blob/main/ADDITIONAL_TERMS.md)
+for the full terms. © WATT3D.
