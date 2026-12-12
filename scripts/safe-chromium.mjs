@@ -51,7 +51,33 @@ export async function seedChromiumProfile(userDataDir, now = Date.now()) {
 // Ordinary runs register as shared holders, so the two modes refuse each other
 // before launch, across repositories and agents. Both also respect the
 // machine-wide quiet window (quiet-window.mjs, docs/quiet-window.md).
-const account = createHash('sha256').update(userInfo().username).digest('hex').slice(0, 16);
+export function resolveChromiumAccountIdentity({
+    platform = process.platform, env = process.env, getUserInfo = userInfo,
+} = {}) {
+    try {
+        const username = getUserInfo()?.username;
+        if (typeof username !== 'string' || !username.trim()) {
+            throw new TypeError('The OS account lookup returned no username');
+        }
+        return username;
+    } catch (error) {
+        const windowsMemoryLookupFailure = platform === 'win32'
+            && error?.info?.code === 'ENOMEM'
+            && error?.info?.syscall === 'uv_os_get_passwd';
+        if (!windowsMemoryLookupFailure) throw error;
+        const domain = typeof env.USERDOMAIN === 'string' ? env.USERDOMAIN.trim() : '';
+        const username = typeof env.USERNAME === 'string' ? env.USERNAME.trim() : '';
+        if (!domain || !username) {
+            throw new Error('Windows Chromium account fallback requires non-empty USERDOMAIN and USERNAME', { cause: error });
+        }
+        // Keep the historical username-only hash. USERDOMAIN proves this is a
+        // complete Windows account environment, but including it only on the
+        // fallback path would let intermittent lookup failures use two locks.
+        return username;
+    }
+}
+
+const account = createHash('sha256').update(resolveChromiumAccountIdentity()).digest('hex').slice(0, 16);
 export const chromiumLockDir = path.join(tmpdir(), 'watt3d-chromium-' + account + '.lock');
 export const chromiumSharedDir = path.join(tmpdir(), 'watt3d-chromium-' + account + '.shared');
 
